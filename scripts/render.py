@@ -3,7 +3,7 @@ Aankleding die NIET in het FreeCAD-model zit: buurpanden (3DBAG), bomen (laserho
 import argparse,json,math,os,bpy,numpy as np
 from mathutils import Vector, Matrix
 R=os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-CAM={'geheel':((4.4,-32.8,1.6),(6.2,-17.3,7.3),64),'plein':((16.7,-42,1.7),(4.6,-17,8.0),40),'draak':((5.2,-25.2,2.6),(6.85,-17.2,4.7),27),'joris':((1.2,-28.5,3.2),(2.6,-18,8.0),50),'lucht':((-20,-38,36),(1,-4,8),36),'achter':((-24,34,27),(-1,5,7),44),'steeg':((27,20,30),(3,1,9),44)}   # (standpunt), (kijkpunt), hoek; de site leest dit ook
+CAM={'geheel':((4.4,-32.8,1.6),(6.2,-17.3,7.3),64),'plein':((16.7,-42,1.7),(4.6,-17,8.0),40),'draak':((5.2,-25.2,2.6),(6.85,-17.2,4.7),27),'joris':((1.2,-28.5,3.2),(2.6,-18,8.0),50),'lucht':((21,-58,24),(3.5,-9,8.5),33),'lucht_west':((-20,-38,36),(1,-4,8),36),'achter':((-24,34,27),(-1,5,7),44),'steeg':((27,20,30),(3,1,9),44)}   # (standpunt), (kijkpunt), hoek; de site leest dit ook
 P=lambda t:tuple(map(float,t.split(',')))
 a=argparse.ArgumentParser(); a.add_argument('--camera',default='geheel',choices=CAM); a.add_argument('--pos',type=P); a.add_argument('--doel',type=P); a.add_argument('--hoek',type=float); a.add_argument('--schuif',type=float,default=0.);  a.add_argument('--samples',type=int,default=48); a.add_argument('--formaat',default='1400x1000'); a.add_argument('--zon',type=P,default=(215,40)); a.add_argument('--licht',type=float,default=-.12); a.add_argument('--kaal',action='store_true'); a.add_argument('--uit'); A=a.parse_args()
 pos,doel,hoek=CAM[A.camera]; pos=A.pos or pos; doel=A.doel or doel; hoek=A.hoek or hoek; rng=np.random.default_rng(7)
