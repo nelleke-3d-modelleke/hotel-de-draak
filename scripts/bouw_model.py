@@ -195,7 +195,7 @@ FV.klaar()
 pol=lambda q:Polygon([tuple(p) for p in q]); f3=lambda P,p:(p[0],p[1],zv(P,p))
 def vlak_(a,b,z,s):                                                     # dakvlak vanaf gootlijn a-b (linksom), helling s; geeft (gx,gy,c) voor z=gx x+gy y+c
     d=(b-a)/np.linalg.norm(b-a); n=np.array([-d[1],d[0]]); return(s*n[0],s*n[1],z-s*(n@a))
-def dak(nm,om,pl_,z0,soort,uit=.12):
+def dak(nm,om,pl_,z0,soort,uit=.12,weg=()):                       # weg: grondvlakken (m) waar geen dak ligt, zoals onder een dakkapel die op de goot staat
     P=pol(om).buffer(uit,join_style=2); R=[]
     for p in pl_:
         r=P
@@ -205,6 +205,7 @@ def dak(nm,om,pl_,z0,soort,uit=.12):
     S=[]
     for p,r in zip(pl_,R):
         if r.is_empty: continue
+        for g_ in weg: r=r.difference(g_)
         c=[tuple(q) for q in list(shapely.geometry.polygon.orient(r).exterior.coords)[:-1]]; S.append(veelvlak([[(x*1000,y*1000,z0*1000) for x,y in c][::-1],[(x*1000,y*1000,max(z0+.01,zv(p,(x,y)))*1000) for x,y in c]]+[[(c[i][0]*1000,c[i][1]*1000,z0*1000),(*[v*1000 for v in c[(i+1)%len(c)]],z0*1000),(*[v*1000 for v in c[(i+1)%len(c)]],max(z0+.01,zv(p,c[(i+1)%len(c)]))*1000),(c[i][0]*1000,c[i][1]*1000,max(z0+.01,zv(p,c[i]))*1000)] for i in range(len(c))]))
         n=V(-p[0],-p[1],1); n.normalize(); u=V(0,0,1).cross(n); u.normalize(); w=n.cross(u); Q=[V(x*1000,y*1000,zv(p,(x,y))*1000) for x,y in c]; o=min(Q,key=lambda q:q.z); Pv=Polygon([((q-o).dot(u),(q-o).dot(w)) for q in Q]).buffer(0)
         if soort=='pan': golf((o,u,w,n),Pv,G3+'/'+nm)
@@ -216,21 +217,26 @@ def dak(nm,om,pl_,z0,soort,uit=.12):
             if l.is_empty or l.length<.6: continue
             c=np.array(l.minimum_rotated_rectangle.exterior.coords)[:4]; e=max(((a,b) for a in c for b in c),key=lambda q:np.linalg.norm(q[0]-q[1])); N_.append((f3(pl_[i],e[0]),f3(pl_[i],e[1])))
     zet(nm+' - dakvlak',comp(S),G3,'panr' if soort=='pan' else 'leidonker'); return R,N_
+def voet(M,x,b,y): return Polygon([(q.x/1000,q.y/1000) for q in(M*V(x+e,f,0) for e,f in((-b/2+4,-400),(b/2-4,-400),(b/2-4,y+150),(-b/2+4,y+150)))]).buffer(0)
 SD=1.285; PD=[vlak_(DR[i],DR[(i+1)%6],13.98 if i==0 else 13.85,1.42 if i in(0,4) else SD) for i in range(6)]
-RD_,ND=dak('De Draak',DR,PD,13.62,'pan',.10); dz_=lambda p:min(zv(q,p) for q in PD); zet('De Draak - nok- en hoekvorsten',comp([s for a,b in ND for s in vorst(a,b)]),G3,'panr'); print('nok De Draak',max(max(a[2],b[2]) for a,b in ND))
+RD_,ND=dak('De Draak',DR,PD,13.62,'pan',.10,[voet(MD,4070,2060,60)]); dz_=lambda p:min(zv(q,p) for q in PD); zet('De Draak - nok- en hoekvorsten',comp([s for a,b in ND for s in vorst(a,b)]),G3,'panr'); print('nok De Draak',max(max(a[2],b[2]) for a,b in ND))
 SJ=[JL,O0,J4,J3]; PJ_=[vlak_(JL+ri(hj+math.pi/2)*.12,O0+ri(hj+math.pi/2)*.12,13.80,1.25),vlak_(O0,J4,13.62,.72),vlak_(J4,J3,13.8,1.25),vlak_(J3,JL,13.62,.72)]
-_,NJ=dak('St. Joris',SJ,PJ_,13.6,'lei',0.); jz=lambda p:min(zv(q,p) for q in PJ_); zet('St. Joris - loden hoeken en nok',comp([buis(tuple(np.array(a)*1000),tuple(np.array(b)*1000),58) for a,b in NJ]),G3,'loodwit'); print('nok St. Joris',max(max(a[2],b[2]) for a,b in NJ))
+_,NJ=dak('St. Joris',SJ,PJ_,13.6,'lei',0.,[voet(MJ,-2750,1420,150)]); jz=lambda p:min(zv(q,p) for q in PJ_); zet('St. Joris - loden hoeken en nok',comp([buis(tuple(np.array(a)*1000),tuple(np.array(b)*1000),58) for a,b in NJ]),G3,'loodwit'); print('nok St. Joris',max(max(a[2],b[2]) for a,b in NJ))
 # ---- dakkapellen: doos met deksel, wangen en raam; M = voorvlak onderkant midden
-def kapel(nm,M,b,h,diep,fronton=False,kl='gevelwit',n=1,wang='leidonker',dakkl='zink'):
-    F=Vak(M,G3+'/Dakkapellen'); O=sbox(-b/2+90,70,b/2-90,h-60); F(nm+' - front',kl,pp(sbox(-b/2,-700,b/2,h).difference(O),0,70)); F(nm+' - romp',wang,box(-b/2+12,b/2-12,190,diep,-700,h-10),box(-b/2+12,-b/2+60,70,190,-700,h-10),box(b/2-60,b/2-12,70,190,-700,h-10)); w=(b-180)/n
-    for i in range(n): raam(F,nm,-b/2+90+w*(i+.5),w/2,70,h-60,fw=30,mid=56 if n==1 else 34,sw=40,y=48,roe=((h+10)/2,) if n>1 else (),twee=n==1 and b>1300)
-    for i in range(n if n>1 else 0): F(nm+' - ramen','kozijnwit',box(-b/2+90+w*(i+.5)-12,-b/2+90+w*(i+.5)+12,52,84,140,h-130))
+def kapel(nm,M,b,h,diep,fronton=False,kl='gevelwit',n=1,wang='leidonker',dakkl='zink',st=90,kruis=False,goot=None,slab=None):
+    """st: breedte stijlen; kruis: een raam met vier ruiten; goot: (diepte, hoogte) van de zinken strook tot de goot; slab: (hoogte dakvlak bij de voorkant, helling) voor een loodslab over de pannen"""
+    F=Vak(M,G3+'/Dakkapellen'); O=sbox(-b/2+st,70,b/2-st,h-60); F(nm+' - front',kl,pp(sbox(-b/2,-700,b/2,h).difference(O),0,70)); F(nm+' - romp',wang,box(-b/2+12,b/2-12,190,diep,-700,h-10),box(-b/2+12,-b/2+60,70,190,-700,h-10),box(b/2-60,b/2-12,70,190,-700,h-10)); w=(b-2*st)/n
+    for i in range(n): raam(F,nm,-b/2+st+w*(i+.5),w/2,70,h-60,fw=30,mid=56 if n==1 else 34,sw=40,y=48,roe=((h+10)/2,) if n>1 or kruis else (),twee=n==1 and b>1300 and not kruis)
+    for i in range(n if n>1 or kruis else 0): F(nm+' - ramen','kozijnwit',box(-b/2+st+w*(i+.5)-12,-b/2+st+w*(i+.5)+12,52,84,140,h-130))
+    if kruis: F(nm+' - front',kl,*[box(e*(b/2-st/2)-st/2+18,e*(b/2-st/2)+st/2-18,-28,0,-120,h-20) for e in(-1,1)],box(-b/2-14,b/2+14,-44,0,h-62,h-8))
+    if goot: F(nm+' - gootstrook','zink',box(-b/2,b/2,-goot[0],0,goot[1]-45,goot[1]))
+    if slab: zt,hl=slab; F(nm+' - loodslab','loodwit',profiel([(0,zt+55),(-7,zt+55),(-7,zt+7),(-170,zt+7-163*hl),(-170,zt-163*hl),(0,zt)],-b/2-45,b/2+45))
     if fronton:
         zt=h+500; T=Polygon([(-b/2-150,h+20),(b/2+150,h+20),(0,zt)]); F(nm+' - front',kl,pp(T.buffer(-70,join_style=2),-20,60),pp(T.difference(T.buffer(-60,join_style=2)),-190,60),pp(T.difference(T.buffer(-95,join_style=2)),-120,60),box(-b/2-130,b/2+130,-170,60,h-30,h+40),box(-b/2-90,b/2+90,-120,60,h-70,h-30)); F(nm+' - dak',dakkl,pp(shapely.LineString([(-b/2-175,h+18),(0,zt+18),(b/2+175,h+18)]).buffer(16,cap_style=2,join_style=2),-200,diep+400)); F(nm+' - romp',wang,pp(T.buffer(-20,join_style=2),60,diep+300))
     else: F(nm+' - deksel',kl,box(-b/2-110,b/2+110,-150,diep,h,h+45),box(-b/2-140,b/2+140,-180,diep,h+45,h+105)); F(nm+' - dak',dakkl,box(-b/2-120,b/2+120,-160,diep,h+105,h+118))
     F.klaar()
-kapel('Dakkapel voor',MD*schuif(4070,60,13990),2060,1330,1900,True,n=2)
-kapel('Dakkapel St. Joris',MJ*schuif(-2750,330,13900),1420,1150,2200)
+kapel('Dakkapel voor',MD*schuif(4070,60,13990),2060,1330,1900,True,n=2,goot=(112,68))
+kapel('Dakkapel St. Joris',MJ*schuif(-2750,150,13900),1420,1150,2380,st=235,kruis=True,goot=(205,-65))      # [F] op de goot, een raam met vier ruiten tussen brede stijlen
 def opdak(px,py,vl):                                               # luchtfoto 2026 -> dakpunt; dak helt in de foto ca. 0,45 m per m hoogte naar het noorden
     a=max((q for s in ND for q in s),key=lambda q:-q[1]-(0 if q[2]>18 else 99)); x=a[0]+(px-935)/42; dy=-(py-1310)/42; y=a[1]+dy; x0=x
     for _ in range(80): z=min(zv(PD[i],(x,y)) for i in vl); y=.5*y+.5*(a[1]+.45*a[2]+dy-.45*z); x=.5*x+.5*(x0+.05*(a[2]-z))
@@ -239,8 +245,9 @@ hw,ho=math.atan2(*(RL-FL)[::-1]),math.atan2(*(E1-FR)[::-1]); hr=lambda p:hw+math
 def opgoot(i,t,z): p=PD[i]; n=np.array(p[:2])/np.linalg.norm(p[:2]); a=DR[i]+(DR[(i+1)%6]-DR[i])*t; q=a+n*(z-zv(p,a))/np.linalg.norm(p[:2]); return q[0],q[1],z,i
 def opM(x,y,z,i,dw=0): p=PD[i]; n=np.array([-p[0],-p[1]]); n/=np.linalg.norm(n); return plaats((n[0],n[1],0),x*1000+n[0]*dw,y*1000+n[1]*dw,z*1000)
 def iv(x,y): return min(range(6),key=lambda i:zv(PD[i],(x,y)))
+UP=.19                                                             # onderkant raam net boven de pannen
 for k,(px,py) in enumerate(((545,605),(612,612),(600,722),(665,740),(785,1050),(890,615),(925,700),(525,318),(612,272))):
-    x,y,z,i=opdak(px,py,(5,)) if k<5 else opgoot(*((3,.30,15.6),(3,.13,15.6),(4,.36,15.4),(4,.66,15.4))[k-5]); print('kapel',k,round(x,2),round(y,2),round(z,2),i); kapel('Dakkapel %d'%(k+1),opM(x,y,z-.35,i,250),1150,1150,1500,wang='zink')
+    x,y,z,i=opdak(px,py,(5,)) if k<5 else opgoot(*((3,.30,15.6),(3,.13,15.6),(4,.36,15.4),(4,.66,15.4))[k-5]); print('kapel',k,round(x,2),round(y,2),round(z,2),i); kapel('Dakkapel %d'%(k+1),opM(x,y,z-.35+UP,i,250),1150,1150,1250,wang='zink',slab=(1000*(.35-UP-.25*math.hypot(*PD[i][:2])+.082*math.hypot(1,*PD[i][:2])),math.hypot(*PD[i][:2])))
 def dakraam(nm,x,y,z,i,b=.62,h=.9):
     p=PD[i]; n=V(-p[0],-p[1],1); n.normalize(); u=V(0,0,1).cross(n); u.normalize(); w=n.cross(u); M=App.Matrix(u.x,-n.x,w.x,x*1000, u.y,-n.y,w.y,y*1000, u.z,-n.z,w.z,z*1000, 0,0,0,1); F=Vak(M,G3+'/Dakramen'); S=sbox(-b*500,-h*500,b*500,h*500); F('%s - rand'%nm,'zinkdonker',pp(ringp(S.buffer(70,join_style=2),130),-110,20)); F('%s - glas'%nm,'glaslicht',pp(S.buffer(-50,join_style=2),-92,0)); F('%s - gootstuk'%nm,'zink',pp(S.buffer(140,join_style=2).difference(S),-66,0)); F.klaar()
 for k,(px,py) in enumerate(((760,955),(810,1105),(670,885),(825,457),(995,922),(1020,1005),(1070,1130))): dakraam('Dakraam %d'%(k+1),*(opdak(px,py,(5,)) if k<3 else opgoot(*((3,.62,16.6),(2,.5,16.8),(1,.86,16.8),(1,.25,16.4))[k-3])),*((.6,1.0) if k<2 else (.45,.6)))
